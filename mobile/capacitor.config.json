@@ -1,0 +1,6 @@
+{
+  "appId": "com.blopass.app",
+  "appName": "BLOpass",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

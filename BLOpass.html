@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>BLOpass — AES-256 Şifre Yöneticisi</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%20%20%20%3Cdefs%3E%20%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234c1d95%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%237c3aed%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23a855f7%22/%3E%20%20%20%20%20%3C/linearGradient%3E%20%20%20%20%20%3ClinearGradient%20id%3D%22sheen%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%220%25%22%20y2%3D%22100%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.28%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.04%22/%3E%20%20%20%20%20%3C/linearGradient%3E%20%20%20%3C/defs%3E%20%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22url%28%23bg%29%22/%3E%20%20%20%3Cpath%20d%3D%22M256%2096L124%20148v104c0%2090%2056%20170%20132%20198%2076-28%20132-108%20132-198V148L256%2096z%22%20fill%3D%22url%28%23sheen%29%22/%3E%20%20%20%3Cpath%20d%3D%22M256%20120l-108%2044v84c0%2076%2046%20144%20108%20170%2062-26%20108-94%20108-170v-84l-108-44z%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%2224%22%20stroke-linejoin%3D%22round%22/%3E%20%20%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22236%22%20r%3D%2230%22%20fill%3D%22%23ffffff%22/%3E%20%20%20%3Cpath%20d%3D%22M242%20256l-8%2056h44l-8-56z%22%20fill%3D%22%23ffffff%22/%3E%20%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    .modal-backdrop {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .toast-enter {
+      animation: toastIn 0.22s ease-out forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+
+  <style id="blopass-visual-refresh">
+    :root { color-scheme: light dark; --bp-accent:#8b5cf6; --bp-accent-2:#a78bfa; }
+    html, body { scroll-behavior:smooth; overflow-x:hidden; max-width:100vw; }
+    header.sticky { padding-top:env(safe-area-inset-top, 0px); }
+    #appShell, main, #itemsContainer, #itemsContainer > * { min-width:0; max-width:100%; }
+    body { letter-spacing:-.012em; background-image:radial-gradient(ellipse at 82% 0%,rgba(124,58,237,.10),transparent 34%),radial-gradient(ellipse at 0% 75%,rgba(99,102,241,.06),transparent 32%); }
+    html.dark body { background-color:#090b16; background-image:radial-gradient(ellipse at 78% -8%,rgba(124,58,237,.17),transparent 36%),radial-gradient(ellipse at 0% 75%,rgba(79,70,229,.08),transparent 32%); }
+    ::selection { background:rgba(139,92,246,.28); }
+    button, input, select, textarea { -webkit-tap-highlight-color:transparent; }
+    button { transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease; }
+    button:active { transform:translateY(1px); }
+    :is(input,select,textarea):focus { outline:none; box-shadow:0 0 0 3px rgba(139,92,246,.16); border-color:#8b5cf6 !important; }
+    #sidebar { width:272px; background:rgba(255,255,255,.94); border-color:rgba(148,163,184,.18); box-shadow:8px 0 32px rgba(15,23,42,.025); }
+    .dark #sidebar { background:rgba(15,17,31,.96); border-color:rgba(148,163,184,.12); box-shadow:8px 0 36px rgba(0,0,0,.12); }
+    #sidebar > div:first-child { height:76px; padding-left:22px; padding-right:18px; }
+    #sidebar svg { filter:drop-shadow(0 5px 12px rgba(124,58,237,.22)); }
+    #sidebar .flex-1.overflow-y-auto { padding:22px 14px; }
+    #sidebar [id$="Nav"] button, #sidebar [id$="Nav"] a { border-radius:12px !important; padding:10px 12px !important; margin:2px 0; }
+    #sidebar [id$="Nav"] button:hover, #sidebar [id$="Nav"] a:hover { background:rgba(139,92,246,.09) !important; }
+    #sidebar > div:last-child { padding:16px; }
+    #sidebar > div:last-child > div { border-radius:15px; padding:14px; background:rgba(16,185,129,.055); border-color:rgba(16,185,129,.16); }
+    .dark #sidebar > div:last-child > div { background:rgba(16,185,129,.07); }
+    header.sticky { height:76px; padding-left:clamp(16px,3vw,34px); padding-right:clamp(16px,3vw,34px); background:rgba(255,255,255,.82); border-color:rgba(148,163,184,.18); }
+    .dark header.sticky { background:rgba(13,15,27,.82); border-color:rgba(148,163,184,.12); }
+    #searchInput { min-height:42px; border-radius:13px; background:rgba(148,163,184,.10); border-color:rgba(148,163,184,.10); }
+    .dark #searchInput { background:rgba(148,163,184,.09); border-color:rgba(148,163,184,.10); }
+    #searchInput:focus { background:white; }
+    .dark #searchInput:focus { background:#171a2b; }
+    header button { min-height:40px; border-radius:12px !important; }
+    #openAddItemBtn { background:linear-gradient(135deg,#7c3aed,#6d28d9); box-shadow:0 7px 18px rgba(109,40,217,.22); }
+    #openAddItemBtn:hover { background:linear-gradient(135deg,#8b5cf6,#7c3aed); box-shadow:0 9px 22px rgba(109,40,217,.30); }
+    main { max-width:1440px !important; padding:clamp(18px,3vw,36px) !important; gap:24px !important; }
+    #currentViewTitle { font-size:clamp(23px,2.2vw,29px); letter-spacing:-.045em; }
+    #currentViewSubtitle { margin-top:5px; }
+    #sortSelect { min-height:39px; border-radius:11px; }
+    #statsBar { gap:14px; }
+    #statsBar > button { min-height:88px; padding:18px 19px; border-radius:17px; box-shadow:0 5px 20px rgba(15,23,42,.025); }
+    .dark #statsBar > button { background:rgba(20,23,40,.86); border-color:rgba(148,163,184,.12); box-shadow:0 8px 24px rgba(0,0,0,.12); }
+    #statsBar > button:hover { transform:translateY(-2px); border-color:rgba(139,92,246,.45); box-shadow:0 10px 24px rgba(109,40,217,.08); }
+    #itemsContainer.grid { gap:16px !important; }
+    #itemsContainer.flex { gap:6px !important; }
+    #itemsContainer.flex > div { padding-top:8px !important; padding-bottom:8px !important; padding-left:14px !important; padding-right:12px !important; border-radius:12px !important; }
+    #itemsContainer article, #itemsContainer > div { border-radius:18px; border-color:rgba(148,163,184,.22); box-shadow:0 5px 20px rgba(15,23,42,.025); }
+    .dark #itemsContainer article, .dark #itemsContainer > div { background:rgba(18,21,37,.88); border-color:rgba(148,163,184,.13); box-shadow:0 8px 28px rgba(0,0,0,.13); }
+    #itemsContainer article { padding:18px; min-height:190px; }
+    #itemsContainer article:hover, #itemsContainer > div:hover { transform:translateY(-2px); border-color:rgba(139,92,246,.48); box-shadow:0 14px 30px rgba(109,40,217,.08); }
+    #itemsContainer article button, #itemsContainer > div button { border-radius:10px; }
+    #emptyState { border-radius:20px; padding-top:64px; padding-bottom:64px; }
+    #emptyState > div { width:58px; height:58px; border-radius:18px; }
+    /* Dialogs and forms */
+    [id$="Modal"] > div { border-radius:22px; box-shadow:0 28px 90px rgba(0,0,0,.28); }
+    [id$="Modal"] > div > div:first-child { padding:18px 22px; }
+    [id$="Modal"] form, [id$="Modal"] .p-5 { padding:22px; }
+    [id$="Modal"] input:not([type=checkbox]):not([type=radio]):not([type=range]), [id$="Modal"] select, [id$="Modal"] textarea { min-height:42px; border-radius:12px; }
+    [id$="Modal"] textarea { min-height:86px; }
+    [id$="Modal"] button:not([data-close]) { border-radius:11px; }
+    #lockScreen > div { border-radius:26px; border-color:rgba(167,139,250,.2); background:linear-gradient(160deg,#17152b,#101322 70%); box-shadow:0 30px 100px rgba(0,0,0,.5); }
+    #toastContainer > div { border-radius:13px; box-shadow:0 12px 32px rgba(0,0,0,.18); }
+    .modal-backdrop { backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+    @media (min-width:1024px) { #appShell { min-height:100vh; } #sidebar { top:0; } }
+    @media (max-width:640px) {
+      header.sticky { height:auto; min-height:62px; padding-top:calc(10px + env(safe-area-inset-top, 0px)); padding-bottom:10px; padding-left:12px; padding-right:12px; flex-wrap:wrap; gap:8px; }
+      header .relative.flex-1 { order:2; flex-basis:100%; max-width:none; }
+      header > .flex.items-center { gap:4px; }
+      header button { min-height:36px; padding-left:8px; padding-right:8px; }
+      main { padding:12px !important; gap:14px !important; padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
+      #currentViewTitle { font-size:21px; }
+      #itemsContainer article { padding:14px; }
+      #itemsContainer.flex > div { padding:10px 12px !important; }
+      [id$="Modal"] { padding:10px; }
+      [id$="Modal"] > div { max-height:92vh; border-radius:18px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+  </style>
+
+
+  <style id="blopass-visual-tweaks-v2">
+    /* Sidebar: daha sıkı ve dengeli satır aralıkları */
+    #sidebar .flex-1.overflow-y-auto { padding-top:14px; padding-bottom:14px; }
+    #sidebar .flex-1.overflow-y-auto > div { margin-bottom:0; }
+    #sidebar .flex-1.overflow-y-auto > div + div { margin-top:14px; }
+    #sidebar [id$="Nav"] button,
+    #sidebar [id$="Nav"] a {
+      padding:6px 10px !important;
+      margin:1px 0 !important;
+      min-height:34px;
+      border-radius:9px !important;
+    }
+    #sidebar [id$="Nav"] { line-height:1.2; }
+    #sidebar [id$="Nav"] button > span:first-child { gap:9px; }
+    #sidebar [id$="Nav"] button > span:last-child { padding-top:1px; padding-bottom:1px; }
+
+    /* Gündüz teması: parlak beyaz yerine yumuşak gri tonlar */
+    html:not(.dark) body {
+      background-color:#e5e7eb !important;
+      background-image:linear-gradient(135deg,#e7e9ee 0%,#dfe3e9 100%) !important;
+      color:#273244;
+    }
+    html:not(.dark) #sidebar {
+      background:#e1e4ea !important;
+      border-color:#cbd1da !important;
+      box-shadow:8px 0 28px rgba(30,41,59,.06);
+    }
+    html:not(.dark) #sidebar > div:first-child,
+    html:not(.dark) #sidebar > div:last-child {
+      border-color:#cbd1da !important;
+    }
+    html:not(.dark) header.sticky {
+      background:rgba(235,237,241,.94) !important;
+      border-color:#cbd1da !important;
+    }
+    html:not(.dark) main { color:#273244; }
+    html:not(.dark) #statsBar > button,
+    html:not(.dark) #itemsContainer article,
+    html:not(.dark) #itemsContainer > div {
+      background:#eef0f4 !important;
+      border-color:#d0d5de !important;
+      box-shadow:0 4px 16px rgba(30,41,59,.045);
+    }
+    html:not(.dark) #searchInput,
+    html:not(.dark) #sortSelect {
+      background:#dfe3e9 !important;
+      border-color:#cbd1da !important;
+    }
+    html:not(.dark) #sidebar > div:last-child > div {
+      background:#e9edf0 !important;
+      border-color:#cbd8d0 !important;
+    }
+    html:not(.dark) [id$="Modal"] > div {
+      background:#eef0f4;
+      border-color:#d0d5de;
+    }
+
+    /* Kartlarda başlığın altındaki küçük App / Mail kategori etiketini gizle */
+    #itemsContainer article h3 + div > span:first-child { display:none !important; }
+    #itemsContainer article h3 + div { min-height:0; margin-top:0; }
+  </style>
+
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Mobile Sidebar Overlay -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden modal-backdrop"></div>
+
+  <!-- App Shell -->
+  <div id="appShell" class="flex flex-1 min-h-screen">
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-9 h-9 shrink-0 drop-shadow-sm">
+  <defs>
+    <linearGradient id="bpGradSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="55%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bpGradSide)"/>
+  <path d="M32 11L15 18v12c0 11 7 21 17 24 10-3 17-13 17-24V18L32 11z" fill="#ffffff" fill-opacity="0.16"/>
+  <path d="M32 14l-14 6v10c0 9.5 6 18 14 21 8-3 14-11.5 14-21V20L32 14z" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="32" cy="29.5" r="3.8" fill="#ffffff"/>
+  <path d="M30 32l-1 7h6l-1-7z" fill="#ffffff"/>
+</svg>
+          <div class="leading-tight">
+            <div class="font-bold text-base tracking-tight">BLOpass</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">AES-256-GCM</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Menüyü kapat">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Primary Nav -->
+      <div class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Genel</div>
+          <nav class="space-y-0.5" id="generalNav">
+            <!-- Rendered by JS -->
+          </nav>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Gruplar</span>
+            <button id="openAddGroupBtn" class="p-1 rounded-md text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Yeni grup ekle">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <nav class="space-y-0.5" id="groupsNav">
+            <!-- Rendered by JS -->
+          </nav>
+        </div>
+
+
+      </div>
+
+      <!-- Bottom Security Status -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Yerel Şifreleme Aktif
+          </div>
+          <p class="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Verileriniz yalnızca tarayıcınızda işlenir; dış sunucuya gönderilmez.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center gap-3">
+        <button id="openSidebarBtn" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Menüyü aç">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Search -->
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Başlık, kullanıcı adı, URL veya not ara..."
+            class="w-full pl-9 pr-8 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-colors"
+          />
+          <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Aramayı temizle">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 ml-auto shrink-0">
+          <!-- Tools (Moved from Sidebar) -->
+          <button id="openGeneratorBtn" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition-colors whitespace-nowrap" title="Şifre Üretici">
+            <i data-lucide="key-round" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+            <span class="hidden xl:inline">Şifre Üretici</span>
+          </button>
+          <button id="openBackupBtn" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition-colors whitespace-nowrap" title="Dışa / İçe Aktar">
+            <i data-lucide="download-cloud" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+            <span class="hidden xl:inline">Dışa / İçe Aktar</span>
+          </button>
+          <button id="openLockBtn" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-xs font-semibold transition-colors whitespace-nowrap" title="BLOpass Kilitle">
+            <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+            <span class="hidden md:inline">Kilitle</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button id="themeToggleBtn" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors" title="Gece / Gündüz Teması">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-indigo-600"></i>
+          </button>
+
+          <!-- New Entry Button -->
+          <button id="openAddItemBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm shadow-indigo-500/20 transition-colors whitespace-nowrap">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Yeni Kayıt</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+
+
+        <!-- Heading & Controls -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 id="currentViewTitle" class="text-xl sm:text-2xl font-bold tracking-tight">Tüm Kayıtlar</h1>
+            <p id="currentViewSubtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">0 kayıt listeleniyor</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="quickAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors whitespace-nowrap" title="Tüm kayıtları göster">
+              <i data-lucide="layers" class="w-4 h-4 text-indigo-500"></i>
+              <span>Tüm Kayıtlar</span>
+            </button>
+            <button id="quickFavoritesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 transition-colors whitespace-nowrap" title="Favori kayıtları göster">
+              <i data-lucide="star" class="w-4 h-4 text-amber-500"></i>
+              <span>Favoriler</span>
+            </button>
+            <button id="quickWeakBtn" type="button" class="inline-flex items-center justify-center w-[39px] h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-rose-400 hover:text-rose-500 transition-colors shrink-0" title="Zayıf Şifreler">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+            </button>
+            <select id="sortSelect" class="px-3 py-1.5 text-xs sm:text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="updated">Son Güncellenen</option>
+              <option value="title">Ada Göre (A-Z)</option>
+              <option value="favorites">Favoriler Önce</option>
+            </select>
+            <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+              <button id="viewGridBtn" class="p-1.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white transition-colors" title="Kart görünümü">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              </button>
+              <button id="viewListBtn" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors" title="Liste görünümü">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+
+
+        <!-- Vault Items Container -->
+        <div id="itemsContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-14 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900/40 px-4">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+            <i data-lucide="inbox" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-semibold text-slate-800 dark:text-slate-100">Burada henüz kayıt yok</h3>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">Arama kriterlerinizi temizleyin veya bu gruba yeni bir şifre/kart kaydı ekleyin.</p>
+          <button id="emptyAddBtn" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Yeni Kayıt Ekle
+          </button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Add / Edit Item Modal -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="itemModalTitle" class="text-lg font-bold">Yeni Kayıt</h2>
+        <button data-close="itemModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="itemForm" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="itemId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Grup *</label>
+            <select id="itemGroup" required class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Başlık *</label>
+            <input id="itemTitle" type="text" required placeholder="Örn: GitHub, Ziraat Kart..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Standard Account Fields -->
+        <div id="standardFields" class="space-y-3.5">
+          <div>
+            <label id="usernameLabel" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Kullanıcı Adı / E-posta</label>
+            <input id="itemUsername" type="text" placeholder="ornek@mail.com" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label id="secretLabel" class="block text-xs font-medium text-slate-600 dark:text-slate-400">Şifre / Parola</label>
+              <button type="button" id="formGeneratePwdBtn" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                Güçlü Şifre Üret
+              </button>
+            </div>
+            <div class="relative">
+              <input id="itemPassword" type="password" autocomplete="new-password" data-lpignore="true" placeholder="••••••••••••" class="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+              <button type="button" id="toggleFormPwdBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="mt-1.5 flex items-center gap-2">
+              <div class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div id="formStrengthBar" class="h-full w-0 rounded-full transition-all duration-200"></div>
+              </div>
+              <span id="formStrengthText" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 min-w-[54px] text-right"></span>
+            </div>
+          </div>
+          <div>
+            <label id="urlLabel" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Web Adresi / Uygulama</label>
+            <input id="itemUrl" type="text" placeholder="https://..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Card Specific Fields -->
+        <div id="cardFields" class="hidden space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Kart Üzerindeki İsim</label>
+            <input id="cardHolder" type="text" placeholder="AD SOYAD" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Kart Numarası</label>
+            <input id="cardNumber" type="text" maxlength="23" placeholder="0000 0000 0000 0000" class="w-full px-3 py-2 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Son Kullanma</label>
+              <input id="cardExpiry" type="text" maxlength="5" placeholder="AA/YY" class="w-full px-3 py-2 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">CVV / CVC</label>
+              <input id="cardCvv" type="text" maxlength="4" placeholder="123" class="w-full px-3 py-2 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Kart PIN</label>
+              <input id="cardPin" type="text" maxlength="8" placeholder="••••" class="w-full px-3 py-2 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Notes & Favorite -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notlar / Ek Bilgiler</label>
+          <textarea id="itemNotes" rows="3" placeholder="Kurtarma kodları, güvenlik sorusu, açıklama..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none resize-none"></textarea>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="itemFavorite" type="checkbox" class="w-4 h-4 rounded text-amber-500 focus:ring-amber-500 border-slate-300 dark:border-slate-600" />
+          <span class="text-sm text-slate-700 dark:text-slate-300">Favorilere ekle</span>
+        </label>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" data-close="itemModal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">İptal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Group Modal -->
+  <div id="groupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base font-bold">Yeni Grup Oluştur</h2>
+        <button data-close="groupModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="groupForm" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Grup Adı *</label>
+          <input id="newGroupName" type="text" required placeholder="Örn: Kripto, Oyun, İş..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">İkon</label>
+          <div id="iconPicker" class="grid grid-cols-6 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Renk</label>
+          <div id="colorPicker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" data-close="groupModal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">İptal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Ekle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Password Generator Modal -->
+  <div id="generatorModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-emerald-500"></i>
+          <h2 class="text-base font-bold">Güçlü Şifre Üretici</h2>
+        </div>
+        <button data-close="generatorModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+          <code id="genOutput" class="flex-1 text-base font-mono break-all select-all text-slate-900 dark:text-slate-100"></code>
+          <button id="genRefreshBtn" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="Yeniden üret">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+          <button id="genCopyBtn" class="p-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white" title="Kopyala">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="genStrengthBar" class="h-full rounded-full transition-all duration-200"></div>
+          </div>
+          <span id="genStrengthLabel" class="text-xs font-semibold min-w-[68px] text-right"></span>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1.5">
+            <span class="text-slate-600 dark:text-slate-400">Uzunluk</span>
+            <span id="genLengthValue" class="font-mono text-indigo-600 dark:text-indigo-400 font-bold">20</span>
+          </div>
+          <input id="genLengthRange" type="range" min="8" max="64" value="20" class="w-full accent-indigo-600" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-sm">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 cursor-pointer">
+            <input id="genUpper" type="checkbox" checked class="rounded text-indigo-600" />
+            <span>Büyük Harf (A-Z)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 cursor-pointer">
+            <input id="genLower" type="checkbox" checked class="rounded text-indigo-600" />
+            <span>Küçük Harf (a-z)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 cursor-pointer">
+            <input id="genNumbers" type="checkbox" checked class="rounded text-indigo-600" />
+            <span>Rakamlar (0-9)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 cursor-pointer">
+            <input id="genSymbols" type="checkbox" checked class="rounded text-indigo-600" />
+            <span>Semboller (!@#$)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Import Modal -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="download-cloud" class="w-5 h-5 text-indigo-500"></i>
+          <h2 class="text-base font-bold">Dışa / İçe Aktar (Yedekleme)</h2>
+        </div>
+        <button data-close="backupModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="px-5 pt-3 flex gap-2 border-b border-slate-200 dark:border-slate-800">
+        <button data-backup-tab="export" class="backup-tab pb-2.5 px-2 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400">Dışa Aktar</button>
+        <button data-backup-tab="import" class="backup-tab pb-2.5 px-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">İçe Aktar</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Export Panel -->
+        <div id="exportPanel" class="space-y-4">
+          <!-- Recommended Encrypted Export -->
+          <div class="p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+            <div class="flex items-start gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                  Şifreli Yedek (.vault.json)
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 font-semibold">ÖNERİLEN</span>
+                </div>
+                <p class="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                  AES-256-GCM + PBKDF2-SHA256 (310.000 iterasyon, rastgele salt ve IV). Dosya çalınsa bile ana şifreniz olmadan açılamaz.
+                </p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <input id="exportPass" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Yedek için ana şifre belirleyin (en az 6 karakter)" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 focus:border-emerald-500 focus:outline-none" />
+              <input id="exportPassConfirm" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Ana şifreyi tekrar yazın" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 focus:border-emerald-500 focus:outline-none" />
+              <button id="downloadEncryptedBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                Şifreli .vault.json İndir
+              </button>
+            </div>
+          </div>
+
+          <!-- Plain JSON Export -->
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex items-start gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-sm font-bold">Şifresiz JSON (.json)</div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Tüm şifreleriniz düz metin olarak kaydedilir. Yalnızca başka bir programa aktarırken veya güvenli geçici kullanım için önerilir.
+                </p>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input id="confirmPlainExport" type="checkbox" class="rounded text-amber-600" />
+              <span>Şifrelerimin korumasız düz metin olarak indirileceğini anlıyorum.</span>
+            </label>
+            <button id="downloadPlainBtn" disabled class="w-full py-2 rounded-xl bg-slate-800 dark:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="file-json" class="w-4 h-4"></i>
+              Şifresiz .json İndir
+            </button>
+          </div>
+        </div>
+
+        <!-- Import Panel -->
+        <div id="importPanel" class="hidden space-y-4">
+          <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 rounded-2xl p-6 text-center cursor-pointer transition-colors">
+            <input id="importFileInput" type="file" accept=".json,.vault" class="hidden" />
+            <div class="w-11 h-11 mx-auto rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2.5">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold">Yedek dosyasını seçin</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Şifreli (.vault.json) veya şifresiz (.json) desteklenir</p>
+            <p id="selectedFileName" class="mt-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 hidden"></p>
+          </div>
+
+          <div id="importPassWrapper" class="hidden space-y-1.5">
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Bu dosya AES-256 ile şifreli — Ana Şifre girin:</label>
+            <input id="importPassInput" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Yedek dosyasının ana şifresi" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <div class="flex items-center gap-4">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="importMode" value="merge" checked class="text-indigo-600" />
+                Mevcutlarla birleştir
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="importMode" value="replace" class="text-indigo-600" />
+                Mevcutların üzerine yaz
+              </label>
+            </div>
+            <button type="button" id="clearExistingBeforeImportBtn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 border border-rose-200/70 dark:border-rose-500/30 transition-colors" title="Açık olan tüm kayıtları temizle">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Mevcutları Sıfırla
+            </button>
+          </div>
+
+          <button id="processImportBtn" disabled class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="folder-input" class="w-4 h-4"></i>
+            İçe Aktarmayı Başlat
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lock Screen Overlay (AES-256 Test / Security Mode) -->
+  <div id="lockScreen" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/95 modal-backdrop">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-7 text-center shadow-2xl fade-in">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-16 h-16 mx-auto mb-4 drop-shadow-lg">
+  <defs>
+    <linearGradient id="bpGradLock" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="55%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bpGradLock)"/>
+  <path d="M32 11L15 18v12c0 11 7 21 17 24 10-3 17-13 17-24V18L32 11z" fill="#ffffff" fill-opacity="0.16"/>
+  <path d="M32 14l-14 6v10c0 9.5 6 18 14 21 8-3 14-11.5 14-21V20L32 14z" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="32" cy="29.5" r="3.8" fill="#ffffff"/>
+  <path d="M30 32l-1 7h6l-1-7z" fill="#ffffff"/>
+</svg>
+      <h2 id="lockTitle" class="text-xl font-bold text-white">BLOpass Kilitli</h2>
+      <p id="lockDesc" class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+        Bu oturumu AES-256-GCM ile kilitlemek için bir ana şifre belirleyin. Açmak için aynı şifre istenecektir.
+      </p>
+      <form id="lockForm" class="mt-5 space-y-3 text-left">
+        <input id="lockPassInput" type="password" autocomplete="new-password" data-lpignore="true" required placeholder="Ana şifre..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-800 border border-slate-700 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none" />
+        <input id="lockPassConfirmInput" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Ana şifreyi tekrar yazın..." class="hidden w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-800 border border-slate-700 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none" />
+        <p id="lockError" class="hidden text-xs text-rose-400"></p>
+        <button id="lockSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">
+          Kilitle
+        </button>
+        <button id="lockCancelBtn" type="button" class="w-full py-2 rounded-xl text-xs text-slate-400 hover:text-white transition-colors">
+          Vazgeç
+        </button>
+        <button id="lockResetBtn" type="button" class="hidden w-full py-2 rounded-xl text-xs text-rose-400 hover:text-rose-300 transition-colors">
+          Şifremi unuttum — Yerel kasayı sıfırla
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm p-5 fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="font-bold text-slate-900 dark:text-white">Kaydı sil?</h3>
+          <p id="confirmMessage" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Bu işlem geri alınamaz.</p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Vazgeç</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white">Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // BLOpass — AES-256-GCM Şifre Yöneticisi (Client-side Web Crypto API)
+    // =========================================================================
+
+    const STORAGE_KEY = 'blopass_vault_ui_state_v1';
+    const LEGACY_STORAGE_KEY = 'kasa_vault_ui_state_v1';
+    const ENCRYPTED_STORAGE_KEY = 'blopass_encrypted_vault_v1';
+    const INITIALIZED_KEY = 'blopass_initialized_v1';
+    const THEME_KEY = 'blopass_theme_v1';
+    const KDF_ITERATIONS = 310000;
+
+    const COLOR_MAP = {
+      indigo: { bg: 'bg-indigo-500/12', text: 'text-indigo-600 dark:text-indigo-400', dot: 'bg-indigo-500', ring: 'ring-indigo-500' },
+      emerald: { bg: 'bg-emerald-500/12', text: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500', ring: 'ring-emerald-500' },
+      amber: { bg: 'bg-amber-500/12', text: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500', ring: 'ring-amber-500' },
+      rose: { bg: 'bg-rose-500/12', text: 'text-rose-600 dark:text-rose-400', dot: 'bg-rose-500', ring: 'ring-rose-500' },
+      sky: { bg: 'bg-sky-500/12', text: 'text-sky-600 dark:text-sky-400', dot: 'bg-sky-500', ring: 'ring-sky-500' },
+      violet: { bg: 'bg-violet-500/12', text: 'text-violet-600 dark:text-violet-400', dot: 'bg-violet-500', ring: 'ring-violet-500' },
+      teal: { bg: 'bg-teal-500/12', text: 'text-teal-600 dark:text-teal-400', dot: 'bg-teal-500', ring: 'ring-teal-500' },
+      slate: { bg: 'bg-slate-500/15', text: 'text-slate-600 dark:text-slate-300', dot: 'bg-slate-500', ring: 'ring-slate-500' }
+    };
+
+    const AVAILABLE_ICONS = [
+      'globe', 'credit-card', 'smartphone', 'mail', 'landmark', 'wifi',
+      'server', 'file-key', 'share-2', 'gamepad-2', 'shopping-bag', 'briefcase'
+    ];
+
+    const DEFAULT_GROUPS = [
+      { id: 'card', name: 'Kart', icon: 'credit-card', color: 'amber', type: 'card' },
+      { id: 'web', name: 'Web', icon: 'globe', color: 'indigo', type: 'standard' },
+      { id: 'app', name: 'App', icon: 'smartphone', color: 'sky', type: 'standard' },
+      { id: 'mail', name: 'Mail', icon: 'mail', color: 'rose', type: 'standard' },
+      { id: 'bank', name: 'Banka & Finans', icon: 'landmark', color: 'emerald', type: 'standard' },
+      { id: 'social', name: 'Sosyal Medya', icon: 'share-2', color: 'violet', type: 'standard' },
+      { id: 'wifi', name: 'Wi-Fi & Ağ', icon: 'wifi', color: 'teal', type: 'standard' },
+      { id: 'server', name: 'Sunucu & İş', icon: 'server', color: 'slate', type: 'standard' },
+      { id: 'license', name: 'Lisans & Not', icon: 'file-key', color: 'amber', type: 'standard' }
+    ];
+
+    const SAMPLE_ITEMS = [];
+
+    // State
+    let state = {
+      groups: [],
+      items: [],
+      activeFilter: 'all', // 'all' | 'favorites' | 'weak' | groupId
+      searchQuery: '',
+      sortBy: 'updated',
+      viewMode: 'grid', // 'grid' | 'list'
+      revealedIds: new Set(),
+      selectedIcon: 'globe',
+      selectedColor: 'indigo',
+      lockedCipherPayload: null,
+      sessionMasterPassword: null,
+      pendingImportRaw: null,
+      pendingImportEncrypted: false,
+      confirmCallback: null
+    };
+
+    // =========================================================================
+    // Web Crypto AES-256-GCM Helpers
+    // =========================================================================
+    function bufToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    function base64ToBuf(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    async function deriveKey(password, saltBuf, iterations = KDF_ITERATIONS) {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBuf, iterations, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayload(dataObj, password) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt.buffer, KDF_ITERATIONS);
+      const plaintext = enc.encode(JSON.stringify(dataObj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+      return {
+        format: 'blopass-vault',
+        version: 1,
+        cipher: 'AES-256-GCM',
+        kdf: 'PBKDF2-SHA256',
+        iterations: KDF_ITERATIONS,
+        createdAt: new Date().toISOString(),
+        salt: bufToBase64(salt.buffer),
+        iv: bufToBase64(iv.buffer),
+        ciphertext: bufToBase64(cipherBuf)
+      };
+    }
+
+    async function decryptPayload(vaultJson, password) {
+      const saltBuf = base64ToBuf(vaultJson.salt);
+      const ivBuf = base64ToBuf(vaultJson.iv);
+      const cipherBuf = base64ToBuf(vaultJson.ciphertext);
+      const iterations = vaultJson.iterations || KDF_ITERATIONS;
+      const key = await deriveKey(password, saltBuf, iterations);
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: new Uint8Array(ivBuf) }, key, cipherBuf
+      );
+      const dec = new TextDecoder();
+      return JSON.parse(dec.decode(plainBuf));
+    }
+
+    // =========================================================================
+    // Password Strength & Generator
+    // =========================================================================
+    function getPasswordStrength(pwd) {
+      if (!pwd) return { score: 0, label: '', color: 'bg-slate-300', isWeak: false };
+      let score = 0;
+      if (pwd.length >= 8) score++;
+      if (pwd.length >= 12) score++;
+      if (pwd.length >= 16) score++;
+      if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)) score++;
+      if (/\d/.test(pwd)) score++;
+      if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+      if (score <= 2 || pwd.length < 10) return { score: 25, label: 'Zayıf', color: 'bg-rose-500', textColor: 'text-rose-500', isWeak: true };
+      if (score <= 3) return { score: 50, label: 'Orta', color: 'bg-amber-500', textColor: 'text-amber-500', isWeak: false };
+      if (score <= 4) return { score: 75, label: 'Güçlü', color: 'bg-emerald-500', textColor: 'text-emerald-500', isWeak: false };
+      return { score: 100, label: 'Çok Güçlü', color: 'bg-teal-500', textColor: 'text-teal-500', isWeak: false };
+    }
+
+    function generateSecurePassword(len, upper, lower, nums, syms) {
+      let charset = '';
+      if (upper) charset += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      if (lower) charset += 'abcdefghijkmnopqrstuvwxyz';
+      if (nums) charset += '23456789';
+      if (syms) charset += '!@#$%^&*()-_=+[]{}?';
+      if (!charset) charset = 'abcdefghijkmnopqrstuvwxyz23456789';
+      const arr = new Uint32Array(len);
+      crypto.getRandomValues(arr);
+      let out = '';
+      for (let i = 0; i < len; i++) {
+        out += charset[arr[i] % charset.length];
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // Storage & Theme
+    // =========================================================================
+    function showUnlockScreen(isInitialBoot = false) {
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('lockTitle').textContent = 'BLOpass Kilitli';
+      document.getElementById('lockDesc').textContent = 'Kasanız AES-256-GCM ile şifrelenerek saklanıyor. Açmak için ana şifrenizi girin.';
+      document.getElementById('lockSubmitBtn').textContent = 'Kilidi Aç';
+      document.getElementById('lockCancelBtn').classList.add('hidden');
+      document.getElementById('lockPassConfirmInput').classList.add('hidden');
+      document.getElementById('lockPassConfirmInput').required = false;
+      document.getElementById('lockPassConfirmInput').value = '';
+      document.getElementById('lockResetBtn').classList.remove('hidden');
+      document.getElementById('lockPassInput').value = '';
+      document.getElementById('lockError').classList.add('hidden');
+      openModal('lockScreen');
+      if (!isInitialBoot) showToast('BLOpass AES-256 ile kilitlendi.', 'info');
+      setTimeout(() => document.getElementById('lockPassInput').focus(), 50);
+    }
+
+    function showSetPasswordScreen() {
+      document.getElementById('lockTitle').textContent = 'BLOpass Kilitle (AES-256)';
+      document.getElementById('lockDesc').textContent = 'Bir ana şifre belirleyin. Verileriniz tarayıcı belleğinde ve yerel depoda AES-256-GCM ile şifrelenir; sayfa kapatılsa bile şifresiz açılmaz.';
+      document.getElementById('lockSubmitBtn').textContent = 'Şifrele ve Kilitle';
+      document.getElementById('lockCancelBtn').classList.remove('hidden');
+      document.getElementById('lockPassConfirmInput').classList.remove('hidden');
+      document.getElementById('lockPassConfirmInput').required = true;
+      document.getElementById('lockPassConfirmInput').value = '';
+      document.getElementById('lockResetBtn').classList.add('hidden');
+      document.getElementById('lockPassInput').value = '';
+      document.getElementById('lockError').classList.add('hidden');
+      openModal('lockScreen');
+      setTimeout(() => document.getElementById('lockPassInput').focus(), 50);
+    }
+
+    function loadState() {
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) { /* default dark */ }
+
+      // Check encrypted vault FIRST — never reveal plaintext if vault is locked!
+      try {
+        const encRaw = localStorage.getItem(ENCRYPTED_STORAGE_KEY);
+        if (encRaw) {
+          const parsedEnc = JSON.parse(encRaw);
+          if (parsedEnc && parsedEnc.ciphertext && parsedEnc.salt && parsedEnc.iv) {
+            state.lockedCipherPayload = parsedEnc;
+            state.groups = [];
+            state.items = [];
+            state.revealedIds.clear();
+            // Guarantee no leftover plaintext copy exists
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+            showUnlockScreen(true);
+            return;
+          }
+        }
+      } catch (e) { /* ignore corrupt parse */ }
+
+      let hasSavedData = false;
+      let isInitialized = false;
+      try {
+        isInitialized = localStorage.getItem(INITIALIZED_KEY) === '1';
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (raw) {
+          hasSavedData = true;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.groups) && parsed.groups.length > 0) state.groups = parsed.groups;
+          if (Array.isArray(parsed.items)) state.items = parsed.items;
+        }
+      } catch (e) { /* sandbox fallback */ }
+
+      if (state.groups.length === 0) state.groups = structuredClone(DEFAULT_GROUPS);
+      if (!hasSavedData && !isInitialized) {
+        state.items = [];
+        try { localStorage.setItem(INITIALIZED_KEY, '1'); } catch (e) {}
+      }
+    }
+
+    let saveQueue = Promise.resolve();
+    function saveState() {
+      if (state.lockedCipherPayload) return; // never overwrite locked vault with empty state
+      if (state.sessionMasterPassword) {
+        const snapshot = {
+          groups: structuredClone(state.groups),
+          items: structuredClone(state.items)
+        };
+        const pwd = state.sessionMasterPassword;
+        saveQueue = saveQueue.then(async () => {
+          try {
+            const encrypted = await encryptPayload(snapshot, pwd);
+            localStorage.setItem(ENCRYPTED_STORAGE_KEY, JSON.stringify(encrypted));
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+          } catch (e) { /* ignore sandbox errors */ }
+        });
+      } else {
+        try {
+          localStorage.setItem(INITIALIZED_KEY, '1');
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            groups: state.groups,
+            items: state.items
+          }));
+        } catch (e) { /* ignore quota or sandbox errors */ }
+      }
+    }
+
+    // =========================================================================
+    // UI Helpers (Toast, Clipboard, Escape HTML, Modals)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+      };
+      el.className = `pointer-events-auto toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    async function copyToClipboard(text, label = 'Metin') {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`${label} panoya kopyalandı.`, 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`${label} panoya kopyalandı.`, 'success');
+        } catch (err) {
+          showToast('Kopyalanamadı, lütfen elle seçin.', 'error');
+        }
+        ta.remove();
+      }
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function askConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      state.confirmCallback = onOk;
+      openModal('confirmModal');
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function triggerDownload(filename, content) {
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================================
+    // Analytics / Security Check
+    // =========================================================================
+    function getSecurityStats() {
+      const counts = new Map();
+      let weakCount = 0;
+      let favCount = 0;
+      for (const item of state.items) {
+        if (item.favorite) favCount++;
+        if (item.password) {
+          if (getPasswordStrength(item.password).isWeak) weakCount++;
+          counts.set(item.password, (counts.get(item.password) || 0) + 1);
+        }
+      }
+      let reusedCount = 0;
+      for (const item of state.items) {
+        if (item.password && counts.get(item.password) > 1) reusedCount++;
+      }
+      return { total: state.items.length, favCount, weakCount, reusedCount };
+    }
+
+    // =========================================================================
+    // Rendering
+    // =========================================================================
+    function renderAll() {
+      renderSidebar();
+      renderStats();
+      renderItems();
+      refreshIcons();
+    }
+
+    function renderSidebar() {
+      const stats = getSecurityStats();
+      const generalNav = document.getElementById('generalNav');
+      const genItems = [
+        { id: 'all', name: 'Tüm Kayıtlar', icon: 'layers', count: stats.total },
+        { id: 'favorites', name: 'Favoriler', icon: 'star', count: stats.favCount, iconClass: 'text-amber-500' },
+        { id: 'weak', name: 'Zayıf Şifreler', icon: 'shield-alert', count: stats.weakCount, iconClass: stats.weakCount > 0 ? 'text-rose-500' : 'text-slate-400' }
+      ];
+      generalNav.innerHTML = genItems.map(g => {
+        const active = state.activeFilter === g.id;
+        return `
+          <button data-filter="${g.id}" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+            <span class="flex items-center gap-2.5 truncate">
+              <i data-lucide="${g.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-indigo-600 dark:text-indigo-400' : (g.iconClass || 'text-slate-400')}"></i>
+              <span class="truncate">${escapeHtml(g.name)}</span>
+            </span>
+            <span class="text-xs px-1.5 py-0.5 rounded-md ${active ? 'bg-indigo-100 dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300' : 'text-slate-400'}">${g.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      const groupsNav = document.getElementById('groupsNav');
+      groupsNav.innerHTML = state.groups.map(g => {
+        const count = state.items.filter(i => i.group === g.id).length;
+        const active = state.activeFilter === g.id;
+        const c = COLOR_MAP[g.color] || COLOR_MAP.indigo;
+        const isDefault = ['card', 'web', 'app', 'mail'].includes(g.id);
+        return `
+          <div class="group/row flex items-center">
+            <button data-filter="${escapeHtml(g.id)}" class="flex-1 flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors min-w-0 ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+              <span class="flex items-center gap-2.5 truncate">
+                <i data-lucide="${escapeHtml(g.icon)}" class="w-4 h-4 shrink-0 ${c.text}"></i>
+                <span class="truncate">${escapeHtml(g.name)}</span>
+              </span>
+              <span class="text-xs px-1.5 py-0.5 rounded-md ${active ? 'bg-indigo-100 dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300' : 'text-slate-400'}">${count}</span>
+            </button>
+            ${!isDefault ? `
+              <button data-delete-group="${escapeHtml(g.id)}" class="opacity-0 group-hover/row:opacity-100 p-1 ml-0.5 rounded text-slate-400 hover:text-rose-500 transition-opacity" title="Grubu sil">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      generalNav.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          closeMobileSidebar();
+          renderAll();
+        });
+      });
+      groupsNav.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          closeMobileSidebar();
+          renderAll();
+        });
+      });
+      groupsNav.querySelectorAll('[data-delete-group]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const gid = btn.dataset.deleteGroup;
+          const grp = state.groups.find(g => g.id === gid);
+          if (!grp) return;
+          askConfirm(
+            `"${grp.name}" grubu silinsin mi?`,
+            'Bu gruptaki kayıtlar silinmez, "Web" grubuna taşınır.',
+            () => {
+              state.items.forEach(it => { if (it.group === gid) it.group = 'web'; });
+              state.groups = state.groups.filter(g => g.id !== gid);
+              if (state.activeFilter === gid) state.activeFilter = 'all';
+              saveState();
+              renderAll();
+              showToast('Grup silindi.', 'info');
+            }
+          );
+        });
+      });
+    }
+
+    function renderStats() {
+      const allBtn = document.getElementById('quickAllBtn');
+      const favBtn = document.getElementById('quickFavoritesBtn');
+      const weakBtn = document.getElementById('quickWeakBtn');
+      const stats = getSecurityStats();
+
+      if (allBtn) {
+        const isAll = state.activeFilter === 'all';
+        allBtn.className = isAll
+          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-indigo-500/15 border border-indigo-500/50 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-300 transition-colors whitespace-nowrap'
+          : 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors whitespace-nowrap';
+      }
+
+      if (favBtn) {
+        const isFav = state.activeFilter === 'favorites';
+        favBtn.className = isFav
+          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-amber-500/15 border border-amber-500/50 text-xs sm:text-sm font-semibold text-amber-600 dark:text-amber-300 transition-colors whitespace-nowrap'
+          : 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-amber-400 transition-colors whitespace-nowrap';
+        const icon = favBtn.querySelector('svg, i');
+        if (icon) icon.classList.toggle('fill-current', isFav);
+      }
+
+      if (weakBtn) {
+        const isWeak = state.activeFilter === 'weak';
+        weakBtn.className = isWeak
+          ? 'inline-flex items-center justify-center w-[39px] h-[39px] rounded-[11px] bg-rose-500/15 border border-rose-500/50 text-rose-600 dark:text-rose-400 transition-colors shrink-0'
+          : `inline-flex items-center justify-center w-[39px] h-[39px] rounded-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 ${stats.weakCount > 0 ? 'text-rose-500' : 'text-slate-400'} hover:border-rose-400 hover:text-rose-500 transition-colors shrink-0`;
+        weakBtn.title = stats.weakCount > 0 ? `Zayıf Şifreler (${stats.weakCount})` : 'Zayıf Şifreler';
+      }
+    }
+
+    function getFilteredItems() {
+      let list = state.items.filter(item => {
+        if (state.activeFilter === 'favorites' && !item.favorite) return false;
+        if (state.activeFilter === 'weak') {
+          if (!item.password || !getPasswordStrength(item.password).isWeak) return false;
+        } else if (state.activeFilter !== 'all' && state.activeFilter !== 'favorites') {
+          if (item.group !== state.activeFilter) return false;
+        }
+
+        if (state.searchQuery) {
+          const q = state.searchQuery.toLowerCase();
+          const hay = [
+            item.title, item.username, item.url, item.notes,
+            item.cardHolder, item.cardNumber
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (state.sortBy === 'title') {
+        list.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'tr'));
+      } else if (state.sortBy === 'favorites') {
+        list.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+      } else {
+        list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      }
+      return list;
+    }
+
+    function maskCard(num) {
+      if (!num) return '•••• •••• •••• ••••';
+      const digits = num.replace(/\s+/g, '');
+      if (digits.length < 4) return '••••';
+      return '•••• •••• •••• ' + digits.slice(-4);
+    }
+
+    function renderItems() {
+      const container = document.getElementById('itemsContainer');
+      const empty = document.getElementById('emptyState');
+      const titleEl = document.getElementById('currentViewTitle');
+      const subEl = document.getElementById('currentViewSubtitle');
+
+      if (state.activeFilter === 'all') titleEl.textContent = 'Tüm Kayıtlar';
+      else if (state.activeFilter === 'favorites') titleEl.textContent = 'Favoriler';
+      else if (state.activeFilter === 'weak') titleEl.textContent = 'Zayıf Şifreler';
+      else {
+        const g = state.groups.find(gr => gr.id === state.activeFilter);
+        titleEl.textContent = g ? g.name : 'Kayıtlar';
+      }
+
+      const items = getFilteredItems();
+      subEl.textContent = `${items.length} kayıt listeleniyor`;
+
+      if (items.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      if (state.viewMode === 'grid') {
+        container.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5';
+      } else {
+        container.className = 'flex flex-col gap-1.5';
+      }
+
+      container.innerHTML = items.map(item => {
+        const grp = state.groups.find(g => g.id === item.group) || { name: 'Genel', icon: 'globe', color: 'slate', type: 'standard' };
+        const c = COLOR_MAP[grp.color] || COLOR_MAP.indigo;
+        const revealed = state.revealedIds.has(item.id);
+        const isCard = grp.type === 'card';
+        const strength = item.password ? getPasswordStrength(item.password) : null;
+
+        if (state.viewMode === 'list') {
+          const copyChip = (field, label, displayVal, iconName = 'copy') => `
+            <button data-copy-field="${escapeHtml(item.id)}" data-field-name="${field}" data-field-label="${escapeHtml(label)}"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 border border-slate-200/70 dark:border-slate-700/70 text-[11px] font-medium transition-colors"
+              title="${escapeHtml(label)} kopyala">
+              <i data-lucide="${iconName}" class="w-3 h-3 opacity-75 shrink-0"></i>
+              <span class="truncate max-w-[140px]">${escapeHtml(displayVal)}</span>
+            </button>
+          `;
+
+          const listChips = isCard
+            ? [
+                item.cardNumber ? copyChip('cardNumber', 'Kart No', revealed ? item.cardNumber : maskCard(item.cardNumber), 'credit-card') : '',
+                item.cardHolder ? copyChip('cardHolder', 'Kart Sahibi', item.cardHolder, 'user') : '',
+                item.cardExpiry ? copyChip('cardExpiry', 'Son Kullanma', item.cardExpiry, 'calendar') : '',
+                item.cardCvv ? copyChip('cardCvv', 'CVV', revealed ? item.cardCvv : '•••', 'shield') : '',
+                item.cardPin ? copyChip('cardPin', 'PIN', revealed ? item.cardPin : '••••', 'hash') : ''
+              ].filter(Boolean).join('')
+            : [
+                item.username ? copyChip('username', 'Kullanıcı Adı', item.username, 'user') : '',
+                item.password ? copyChip('password', 'Şifre', revealed ? item.password : '••••••••', 'key-round') : '',
+                item.url ? copyChip('url', 'URL / Adres', item.url.replace(/^https?:\/\//, ''), 'link') : ''
+              ].filter(Boolean).join('');
+
+          return `
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3 hover:border-indigo-400/60 transition-colors fade-in">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-10 h-10 rounded-xl ${c.bg} ${c.text} flex items-center justify-center shrink-0">
+                  <i data-lucide="${escapeHtml(grp.icon)}" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-sm truncate">${escapeHtml(item.title)}</span>
+                    <span class="text-[10px] font-medium px-2 py-0.5 rounded-full ${c.bg} ${c.text}">${escapeHtml(grp.name)}</span>
+                    ${strength && strength.isWeak ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500">Zayıf</span>' : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    ${listChips || '<span class="text-[11px] text-slate-400">Kopyalanabilir alan yok</span>'}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 self-end lg:self-center shrink-0">
+                <button data-toggle-reveal="${escapeHtml(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800" title="Göster/Gizle">
+                  <i data-lucide="${revealed ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+                </button>
+                <button data-toggle-fav="${escapeHtml(item.id)}" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 ${item.favorite ? 'text-amber-500' : 'text-slate-400'}" title="Favori">
+                  <i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-current' : ''}"></i>
+                </button>
+                <button data-edit-item="${escapeHtml(item.id)}" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Düzenle">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button data-delete-item="${escapeHtml(item.id)}" class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Sil">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        // Grid Card
+        return `
+          <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col gap-3 hover:border-indigo-400/60 hover:shadow-sm transition-all fade-in">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl ${c.bg} ${c.text} flex items-center justify-center shrink-0">
+                  <i data-lucide="${escapeHtml(grp.icon)}" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="font-semibold text-sm truncate">${escapeHtml(item.title)}</h3>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-[10px] font-medium px-2 py-0.5 rounded-full ${c.bg} ${c.text}">${escapeHtml(grp.name)}</span>
+                    ${strength && strength.isWeak ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500">Zayıf</span>' : ''}
+                  </div>
+                </div>
+              </div>
+              <button data-toggle-fav="${escapeHtml(item.id)}" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 ${item.favorite ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600 hover:text-amber-500'}" title="Favori">
+                <i data-lucide="star" class="w-4 h-4 ${item.favorite ? 'fill-current' : ''}"></i>
+              </button>
+            </div>
+
+            <!-- Content Block -->
+            <div class="space-y-2 text-xs">
+              ${isCard ? `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/50 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-sm tracking-wider text-slate-800 dark:text-slate-100">${escapeHtml(revealed ? (item.cardNumber || '—') : maskCard(item.cardNumber))}</span>
+                    <button data-copy-secret="${escapeHtml(item.id)}" class="text-slate-400 hover:text-indigo-500" title="Kart no kopyala">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    ${item.cardHolder ? `
+                      <button data-copy-field="${escapeHtml(item.id)}" data-field-name="cardHolder" data-field-label="Kart Sahibi" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 hover:text-indigo-500" title="Kart sahibini kopyala">
+                        <span>${escapeHtml(item.cardHolder)}</span>
+                        <i data-lucide="copy" class="w-2.5 h-2.5 opacity-70"></i>
+                      </button>
+                    ` : ''}
+                    ${item.cardExpiry ? `
+                      <button data-copy-field="${escapeHtml(item.id)}" data-field-name="cardExpiry" data-field-label="Son Kullanma" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 font-mono text-slate-600 dark:text-slate-300 hover:text-indigo-500" title="Son kullanma tarihini kopyala">
+                        <span>${escapeHtml(item.cardExpiry)}</span>
+                        <i data-lucide="copy" class="w-2.5 h-2.5 opacity-70"></i>
+                      </button>
+                    ` : ''}
+                    ${item.cardCvv ? `
+                      <button data-copy-field="${escapeHtml(item.id)}" data-field-name="cardCvv" data-field-label="CVV" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 font-mono text-slate-600 dark:text-slate-300 hover:text-indigo-500" title="CVV kopyala">
+                        <span>CVV: ${escapeHtml(revealed ? item.cardCvv : '•••')}</span>
+                        <i data-lucide="copy" class="w-2.5 h-2.5 opacity-70"></i>
+                      </button>
+                    ` : ''}
+                    ${item.cardPin ? `
+                      <button data-copy-field="${escapeHtml(item.id)}" data-field-name="cardPin" data-field-label="PIN" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 font-mono text-slate-600 dark:text-slate-300 hover:text-indigo-500" title="PIN kopyala">
+                        <span>PIN: ${escapeHtml(revealed ? item.cardPin : '••••')}</span>
+                        <i data-lucide="copy" class="w-2.5 h-2.5 opacity-70"></i>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              ` : `
+                ${item.username ? `
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                    <span class="truncate text-slate-600 dark:text-slate-300">${escapeHtml(item.username)}</span>
+                    <button data-copy-user="${escapeHtml(item.id)}" class="text-slate-400 hover:text-indigo-500 shrink-0" title="Kullanıcı adını kopyala">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                ` : ''}
+                ${item.password ? `
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                    <span class="font-mono truncate text-slate-700 dark:text-slate-200">${revealed ? escapeHtml(item.password) : '••••••••••••'}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button data-toggle-reveal="${escapeHtml(item.id)}" class="text-slate-400 hover:text-slate-700 dark:hover:text-white" title="Göster/Gizle">
+                        <i data-lucide="${revealed ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button data-copy-secret="${escapeHtml(item.id)}" class="text-slate-400 hover:text-indigo-500" title="Şifreyi kopyala">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                ` : ''}
+                ${item.url ? `
+                  <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                    <span class="truncate">${escapeHtml(item.url)}</span>
+                    <button data-copy-field="${escapeHtml(item.id)}" data-field-name="url" data-field-label="URL / Adres" class="text-slate-400 hover:text-indigo-500 shrink-0" title="Adresi kopyala">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                ` : ''}
+              `}
+
+              ${item.notes ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 px-1">${escapeHtml(item.notes)}</p>` : ''}
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="mt-auto pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-1">
+                ${isCard ? `
+                  <button data-toggle-reveal="${escapeHtml(item.id)}" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1">
+                    <i data-lucide="${revealed ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                    ${revealed ? 'Gizle' : 'Göster'}
+                  </button>
+                ` : (strength ? `
+                  <span class="text-[10px] font-semibold ${strength.textColor}">${strength.label}</span>
+                ` : '<span></span>')}
+              </div>
+              <div class="flex items-center gap-1">
+                <button data-edit-item="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Düzenle">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-delete-item="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Sil">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Attach item events
+      container.querySelectorAll('[data-toggle-fav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.toggleFav);
+          if (!item) return;
+          item.favorite = !item.favorite;
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-toggle-reveal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleReveal;
+          if (state.revealedIds.has(id)) state.revealedIds.delete(id);
+          else state.revealedIds.add(id);
+          renderItems();
+          refreshIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-copy-user]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.copyUser);
+          if (item) copyToClipboard(item.username, 'Kullanıcı adı');
+        });
+      });
+
+      container.querySelectorAll('[data-copy-field]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.copyField);
+          const field = btn.dataset.fieldName;
+          const label = btn.dataset.fieldLabel || 'Bilgi';
+          if (item && item[field]) copyToClipboard(String(item[field]), label);
+        });
+      });
+
+      container.querySelectorAll('[data-copy-secret]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.copySecret);
+          if (!item) return;
+          const grp = state.groups.find(g => g.id === item.group);
+          if (grp && grp.type === 'card') copyToClipboard(item.cardNumber, 'Kart numarası');
+          else copyToClipboard(item.password, 'Şifre');
+        });
+      });
+
+      container.querySelectorAll('[data-edit-item]').forEach(btn => {
+        btn.addEventListener('click', () => openItemModal(btn.dataset.editItem));
+      });
+
+      container.querySelectorAll('[data-delete-item]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.deleteItem);
+          if (!item) return;
+          askConfirm(
+            `"${item.title}" kaydı silinsin mi?`,
+            'Bu kayıt BLOpass kasasından kalıcı olarak kaldırılacak.',
+            () => {
+              state.items = state.items.filter(i => i.id !== item.id);
+              state.revealedIds.delete(item.id);
+              saveState();
+              renderAll();
+              showToast('Kayıt silindi.', 'info');
+            }
+          );
+        });
+      });
+    }
+
+    // =========================================================================
+    // Item Modal Logic
+    // =========================================================================
+    function populateGroupSelect(selectedId) {
+      const sel = document.getElementById('itemGroup');
+      sel.innerHTML = state.groups.map(g =>
+        `<option value="${escapeHtml(g.id)}" ${g.id === selectedId ? 'selected' : ''}>${escapeHtml(g.name)}</option>`
+      ).join('');
+      syncFormFieldsForGroup(sel.value);
+    }
+
+    function syncFormFieldsForGroup(groupId) {
+      const grp = state.groups.find(g => g.id === groupId);
+      const isCard = grp && grp.type === 'card';
+      document.getElementById('standardFields').classList.toggle('hidden', isCard);
+      document.getElementById('cardFields').classList.toggle('hidden', !isCard);
+      if (groupId === 'wifi') {
+        document.getElementById('usernameLabel').textContent = 'Ağ Adı (SSID)';
+        document.getElementById('urlLabel').textContent = 'Güvenlik Türü';
+        document.getElementById('itemUrl').placeholder = 'WPA3 / WPA2';
+      } else {
+        document.getElementById('usernameLabel').textContent = 'Kullanıcı Adı / E-posta';
+        document.getElementById('urlLabel').textContent = 'Web Adresi / Uygulama';
+        document.getElementById('itemUrl').placeholder = 'https://...';
+      }
+    }
+
+    function updateFormStrengthBar(pwd) {
+      const s = getPasswordStrength(pwd);
+      const bar = document.getElementById('formStrengthBar');
+      const txt = document.getElementById('formStrengthText');
+      bar.style.width = `${s.score}%`;
+      bar.className = `h-full rounded-full transition-all duration-200 ${s.color}`;
+      txt.textContent = s.label;
+      txt.className = `text-[11px] font-medium min-w-[54px] text-right ${s.textColor || 'text-slate-500'}`;
+    }
+
+    function openItemModal(editId = null) {
+      const form = document.getElementById('itemForm');
+      form.reset();
+      document.getElementById('itemId').value = editId || '';
+      document.getElementById('itemPassword').type = 'password';
+
+      if (editId) {
+        const item = state.items.find(i => i.id === editId);
+        if (!item) return;
+        document.getElementById('itemModalTitle').textContent = 'Kaydı Düzenle';
+        populateGroupSelect(item.group);
+        document.getElementById('itemTitle').value = item.title || '';
+        document.getElementById('itemUsername').value = item.username || '';
+        document.getElementById('itemPassword').value = item.password || '';
+        document.getElementById('itemUrl').value = item.url || '';
+        document.getElementById('cardHolder').value = item.cardHolder || '';
+        document.getElementById('cardNumber').value = item.cardNumber || '';
+        document.getElementById('cardExpiry').value = item.cardExpiry || '';
+        document.getElementById('cardCvv').value = item.cardCvv || '';
+        document.getElementById('cardPin').value = item.cardPin || '';
+        document.getElementById('itemNotes').value = item.notes || '';
+        document.getElementById('itemFavorite').checked = !!item.favorite;
+        updateFormStrengthBar(item.password || '');
+      } else {
+        document.getElementById('itemModalTitle').textContent = 'Yeni Kayıt';
+        const defaultGrp = state.groups.some(g => g.id === state.activeFilter) ? state.activeFilter : 'web';
+        populateGroupSelect(defaultGrp);
+        updateFormStrengthBar('');
+      }
+      openModal('itemModal');
+    }
+
+    // =========================================================================
+    // Group Modal Logic
+    // =========================================================================
+    function renderGroupPickers() {
+      const iconPicker = document.getElementById('iconPicker');
+      iconPicker.innerHTML = AVAILABLE_ICONS.map(ic => `
+        <button type="button" data-pick-icon="${ic}" class="p-2 rounded-xl border flex items-center justify-center transition-colors ${state.selectedIcon === ic ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300' : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+          <i data-lucide="${ic}" class="w-4 h-4"></i>
+        </button>
+      `).join('');
+      iconPicker.querySelectorAll('[data-pick-icon]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedIcon = btn.dataset.pickIcon;
+          renderGroupPickers();
+          refreshIcons();
+        });
+      });
+
+      const colorPicker = document.getElementById('colorPicker');
+      colorPicker.innerHTML = Object.keys(COLOR_MAP).map(col => `
+        <button type="button" data-pick-color="${col}" class="w-7 h-7 rounded-full ${COLOR_MAP[col].dot} ${state.selectedColor === col ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 ' + COLOR_MAP[col].ring : 'opacity-70 hover:opacity-100'} transition-all"></button>
+      `).join('');
+      colorPicker.querySelectorAll('[data-pick-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedColor = btn.dataset.pickColor;
+          renderGroupPickers();
+        });
+      });
+    }
+
+    // =========================================================================
+    // Generator Logic
+    // =========================================================================
+    function runGenerator() {
+      const len = parseInt(document.getElementById('genLengthRange').value, 10);
+      document.getElementById('genLengthValue').textContent = len;
+      const pwd = generateSecurePassword(
+        len,
+        document.getElementById('genUpper').checked,
+        document.getElementById('genLower').checked,
+        document.getElementById('genNumbers').checked,
+        document.getElementById('genSymbols').checked
+      );
+      document.getElementById('genOutput').textContent = pwd;
+      const s = getPasswordStrength(pwd);
+      const bar = document.getElementById('genStrengthBar');
+      const lbl = document.getElementById('genStrengthLabel');
+      bar.style.width = `${s.score}%`;
+      bar.className = `h-full rounded-full transition-all duration-200 ${s.color}`;
+      lbl.textContent = s.label;
+      lbl.className = `text-xs font-semibold min-w-[68px] text-right ${s.textColor}`;
+    }
+
+    // =========================================================================
+    // Mobile Sidebar Helpers
+    // =========================================================================
+    function openMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.remove('hidden');
+    }
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // Event Wiring
+    // =========================================================================
+    function bindEvents() {
+      // Sidebar mobile
+      document.getElementById('openSidebarBtn').addEventListener('click', openMobileSidebar);
+      document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+      document.getElementById('sidebarOverlay').addEventListener('click', closeMobileSidebar);
+
+      // Theme toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+      });
+
+
+
+      // Search & Sort & View toggle
+      const searchInput = document.getElementById('searchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', () => {
+        state.searchQuery = searchInput.value.trim();
+        clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+        renderItems();
+        refreshIcons();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        clearSearchBtn.classList.add('hidden');
+        renderItems();
+        refreshIcons();
+      });
+
+      document.getElementById('quickAllBtn').addEventListener('click', () => {
+        state.activeFilter = 'all';
+        renderAll();
+      });
+
+      document.getElementById('quickFavoritesBtn').addEventListener('click', () => {
+        state.activeFilter = state.activeFilter === 'favorites' ? 'all' : 'favorites';
+        renderAll();
+      });
+
+      document.getElementById('quickWeakBtn').addEventListener('click', () => {
+        state.activeFilter = state.activeFilter === 'weak' ? 'all' : 'weak';
+        renderAll();
+      });
+
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderItems();
+        refreshIcons();
+      });
+
+      const gridBtn = document.getElementById('viewGridBtn');
+      const listBtn = document.getElementById('viewListBtn');
+      gridBtn.addEventListener('click', () => {
+        state.viewMode = 'grid';
+        gridBtn.className = 'p-1.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white transition-colors';
+        listBtn.className = 'p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors';
+        renderItems();
+        refreshIcons();
+      });
+      listBtn.addEventListener('click', () => {
+        state.viewMode = 'list';
+        listBtn.className = 'p-1.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white transition-colors';
+        gridBtn.className = 'p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors';
+        renderItems();
+        refreshIcons();
+      });
+
+      // Modal close buttons
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.close === 'backupModal') resetBackupModalFields();
+          closeModal(btn.dataset.close);
+        });
+      });
+
+      // Confirm modal
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        state.confirmCallback = null;
+        closeModal('confirmModal');
+      });
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = state.confirmCallback;
+        state.confirmCallback = null;
+        closeModal('confirmModal');
+        if (cb) cb();
+      });
+
+      // Add Item buttons
+      document.getElementById('openAddItemBtn').addEventListener('click', () => openItemModal());
+      document.getElementById('emptyAddBtn').addEventListener('click', () => openItemModal());
+
+      // Item group change
+      document.getElementById('itemGroup').addEventListener('change', (e) => {
+        syncFormFieldsForGroup(e.target.value);
+      });
+
+      // Form password visibility & strength & generate
+      document.getElementById('toggleFormPwdBtn').addEventListener('click', () => {
+        const inp = document.getElementById('itemPassword');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('itemPassword').addEventListener('input', (e) => {
+        updateFormStrengthBar(e.target.value);
+      });
+      document.getElementById('formGeneratePwdBtn').addEventListener('click', () => {
+        const pwd = generateSecurePassword(20, true, true, true, true);
+        const inp = document.getElementById('itemPassword');
+        inp.value = pwd;
+        inp.type = 'text';
+        updateFormStrengthBar(pwd);
+        showToast('Güçlü şifre üretildi.', 'success');
+      });
+
+      // Card number spacing helper
+      document.getElementById('cardNumber').addEventListener('input', (e) => {
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+        e.target.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+      });
+      document.getElementById('cardExpiry').addEventListener('input', (e) => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 4);
+        e.target.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+      });
+
+      // Item Form Submit
+      document.getElementById('itemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('itemId').value;
+        const payload = {
+          id: id || ('item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+          group: document.getElementById('itemGroup').value,
+          title: document.getElementById('itemTitle').value.trim(),
+          username: document.getElementById('itemUsername').value.trim(),
+          password: document.getElementById('itemPassword').value,
+          url: document.getElementById('itemUrl').value.trim(),
+          cardHolder: document.getElementById('cardHolder').value.trim(),
+          cardNumber: document.getElementById('cardNumber').value.trim(),
+          cardExpiry: document.getElementById('cardExpiry').value.trim(),
+          cardCvv: document.getElementById('cardCvv').value.trim(),
+          cardPin: document.getElementById('cardPin').value.trim(),
+          notes: document.getElementById('itemNotes').value.trim(),
+          favorite: document.getElementById('itemFavorite').checked,
+          updatedAt: Date.now()
+        };
+        if (id) {
+          const idx = state.items.findIndex(i => i.id === id);
+          if (idx >= 0) state.items[idx] = payload;
+          showToast('Kayıt güncellendi.', 'success');
+        } else {
+          state.items.unshift(payload);
+          showToast('Yeni kayıt eklendi.', 'success');
+        }
+        saveState();
+        closeModal('itemModal');
+        renderAll();
+      });
+
+      // Add Group Modal
+      document.getElementById('openAddGroupBtn').addEventListener('click', () => {
+        document.getElementById('newGroupName').value = '';
+        renderGroupPickers();
+        openModal('groupModal');
+      });
+      document.getElementById('groupForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newGroupName').value.trim();
+        if (!name) return;
+        const id = 'grp-' + Date.now();
+        state.groups.push({ id, name, icon: state.selectedIcon, color: state.selectedColor, type: 'standard' });
+        state.activeFilter = id;
+        saveState();
+        closeModal('groupModal');
+        renderAll();
+        showToast(`"${name}" grubu oluşturuldu.`, 'success');
+      });
+
+      // Generator Modal
+      document.getElementById('openGeneratorBtn').addEventListener('click', () => {
+        closeMobileSidebar();
+        runGenerator();
+        openModal('generatorModal');
+      });
+      ['genLengthRange', 'genUpper', 'genLower', 'genNumbers', 'genSymbols'].forEach(id => {
+        document.getElementById(id).addEventListener('input', runGenerator);
+      });
+      document.getElementById('genRefreshBtn').addEventListener('click', runGenerator);
+      document.getElementById('genCopyBtn').addEventListener('click', () => {
+        copyToClipboard(document.getElementById('genOutput').textContent, 'Üretilen şifre');
+      });
+
+      // Backup Modal
+      function resetBackupModalFields() {
+        document.getElementById('exportPass').value = '';
+        document.getElementById('exportPassConfirm').value = '';
+        document.getElementById('confirmPlainExport').checked = false;
+        document.getElementById('downloadPlainBtn').disabled = true;
+        document.getElementById('importPassInput').value = '';
+        document.getElementById('importFileInput').value = '';
+        document.getElementById('selectedFileName').textContent = '';
+        document.getElementById('selectedFileName').classList.add('hidden');
+        document.getElementById('importPassWrapper').classList.add('hidden');
+        document.getElementById('processImportBtn').disabled = true;
+        state.pendingImportRaw = null;
+        state.pendingImportEncrypted = false;
+      }
+
+      document.getElementById('openBackupBtn').addEventListener('click', () => {
+        closeMobileSidebar();
+        resetBackupModalFields();
+        openModal('backupModal');
+      });
+      document.querySelectorAll('.backup-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.backupTab;
+          document.querySelectorAll('.backup-tab').forEach(t => {
+            const active = t.dataset.backupTab === target;
+            t.className = `backup-tab pb-2.5 px-2 text-sm border-b-2 ${active ? 'font-semibold border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'font-medium border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`;
+          });
+          document.getElementById('exportPanel').classList.toggle('hidden', target !== 'export');
+          document.getElementById('importPanel').classList.toggle('hidden', target !== 'import');
+        });
+      });
+
+      // Encrypted Export (AES-256-GCM)
+      document.getElementById('downloadEncryptedBtn').addEventListener('click', async () => {
+        const p1 = document.getElementById('exportPass').value;
+        const p2 = document.getElementById('exportPassConfirm').value;
+        if (p1.length < 6) {
+          showToast('Ana şifre en az 6 karakter olmalıdır.', 'warning');
+          return;
+        }
+        if (p1 !== p2) {
+          showToast('Girilen şifreler eşleşmiyor.', 'error');
+          return;
+        }
+        try {
+          const btn = document.getElementById('downloadEncryptedBtn');
+          btn.disabled = true;
+          btn.textContent = 'Şifreleniyor (AES-256)...';
+          const payload = await encryptPayload({ groups: state.groups, items: state.items }, p1);
+          const date = new Date().toISOString().slice(0, 10);
+          triggerDownload(`blopass-yedek-${date}.vault.json`, JSON.stringify(payload, null, 2));
+          showToast('Şifreli AES-256 yedeği indirildi.', 'success');
+          resetBackupModalFields();
+          closeModal('backupModal');
+        } catch (err) {
+          showToast('Şifreleme sırasında hata oluştu.', 'error');
+        } finally {
+          const btn = document.getElementById('downloadEncryptedBtn');
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="lock" class="w-4 h-4"></i> Şifreli .vault.json İndir';
+          refreshIcons();
+        }
+      });
+
+      // Plain Export
+      document.getElementById('confirmPlainExport').addEventListener('change', (e) => {
+        document.getElementById('downloadPlainBtn').disabled = !e.target.checked;
+      });
+      document.getElementById('downloadPlainBtn').addEventListener('click', () => {
+        const date = new Date().toISOString().slice(0, 10);
+        const data = {
+          format: 'blopass-plain',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          groups: state.groups,
+          items: state.items
+        };
+        triggerDownload(`blopass-sifresiz-${date}.json`, JSON.stringify(data, null, 2));
+        showToast('Şifresiz JSON indirildi. Güvenli saklayın!', 'warning');
+        closeModal('backupModal');
+      });
+
+      // Import Dropzone & File Input
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('importFileInput');
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            state.pendingImportRaw = parsed;
+            state.pendingImportEncrypted = (parsed.format === 'blopass-vault' || parsed.format === 'kasa-vault') && !!parsed.ciphertext;
+            const fnEl = document.getElementById('selectedFileName');
+            fnEl.textContent = file.name + (state.pendingImportEncrypted ? ' (AES-256 Şifreli)' : ' (Şifresiz JSON)');
+            fnEl.classList.remove('hidden');
+            document.getElementById('importPassWrapper').classList.toggle('hidden', !state.pendingImportEncrypted);
+            document.getElementById('processImportBtn').disabled = false;
+          } catch (err) {
+            state.pendingImportRaw = null;
+            document.getElementById('processImportBtn').disabled = true;
+            showToast('Geçersiz JSON dosyası.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('clearExistingBeforeImportBtn').addEventListener('click', () => {
+        askConfirm(
+          'Mevcut kayıtları sıfırla?',
+          'Şu anda açık olan tüm kayıtlar temizlenecek ve kasa boş kalacak. Böylece yeni yedeği eski kayıtlarla birleşmeden temiz şekilde içe aktarabilirsiniz.',
+          () => {
+            try { localStorage.setItem(INITIALIZED_KEY, '1'); } catch (e) {}
+            state.items = [];
+            state.groups = structuredClone(DEFAULT_GROUPS);
+            state.revealedIds.clear();
+            saveState();
+            renderAll();
+            showToast('Mevcut kayıtlar sıfırlandı. Şimdi yedeğinizi içe aktarabilirsiniz.', 'info');
+          }
+        );
+      });
+
+      document.getElementById('processImportBtn').addEventListener('click', async () => {
+        if (!state.pendingImportRaw) return;
+        let data;
+        if (state.pendingImportEncrypted) {
+          const pwd = document.getElementById('importPassInput').value;
+          if (!pwd) {
+            showToast('Lütfen ana şifreyi girin.', 'warning');
+            return;
+          }
+          try {
+            data = await decryptPayload(state.pendingImportRaw, pwd);
+          } catch (err) {
+            showToast('Şifre hatalı veya dosya bozuk!', 'error');
+            return;
+          }
+        } else {
+          data = state.pendingImportRaw;
+        }
+
+        if (!data || !Array.isArray(data.items)) {
+          showToast('Dosyada geçerli kayıt listesi bulunamadı.', 'error');
+          return;
+        }
+
+        const mode = document.querySelector('input[name="importMode"]:checked').value;
+        if (mode === 'replace') {
+          if (Array.isArray(data.groups) && data.groups.length) state.groups = data.groups;
+          state.items = data.items;
+        } else {
+          if (Array.isArray(data.groups)) {
+            const existingGroupIds = new Set(state.groups.map(g => g.id));
+            data.groups.forEach(g => { if (!existingGroupIds.has(g.id)) state.groups.push(g); });
+          }
+          const existingItemIds = new Set(state.items.map(i => i.id));
+          data.items.forEach(it => {
+            if (!existingItemIds.has(it.id)) state.items.push(it);
+            else state.items.push({ ...it, id: 'imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) });
+          });
+        }
+        saveState();
+        resetBackupModalFields();
+        closeModal('backupModal');
+        renderAll();
+        showToast(`${data.items.length} kayıt başarıyla içe aktarıldı.`, 'success');
+      });
+
+      // Lock Screen (Real persistent AES-256-GCM vault lock)
+      document.getElementById('openLockBtn').addEventListener('click', async () => {
+        closeMobileSidebar();
+        if (state.sessionMasterPassword) {
+          const encrypted = await encryptPayload({ groups: state.groups, items: state.items }, state.sessionMasterPassword);
+          try {
+            localStorage.setItem(ENCRYPTED_STORAGE_KEY, JSON.stringify(encrypted));
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+          } catch (e) {}
+          state.lockedCipherPayload = encrypted;
+          state.sessionMasterPassword = null;
+          state.groups = [];
+          state.items = [];
+          state.revealedIds.clear();
+          showUnlockScreen(false);
+        } else {
+          showSetPasswordScreen();
+        }
+      });
+      document.getElementById('lockCancelBtn').addEventListener('click', () => {
+        if (!state.lockedCipherPayload) closeModal('lockScreen');
+      });
+      document.getElementById('lockResetBtn').addEventListener('click', () => {
+        askConfirm(
+          'Yerel kasayı sıfırla?',
+          'Şifrelenmiş tüm yerel kayıtlar silinir ve başlangıç ekranına dönülür. Dışa aktardığınız .vault.json yedeğiniz yoksa veriler geri getirilemez.',
+          () => {
+            try {
+              localStorage.removeItem(ENCRYPTED_STORAGE_KEY);
+              localStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem(LEGACY_STORAGE_KEY);
+            } catch (e) {}
+            state.lockedCipherPayload = null;
+            state.sessionMasterPassword = null;
+            try { localStorage.setItem(INITIALIZED_KEY, '1'); } catch (e) {}
+            state.groups = structuredClone(DEFAULT_GROUPS);
+            state.items = [];
+            state.revealedIds.clear();
+            saveState();
+            document.getElementById('appShell').classList.remove('hidden');
+            closeModal('lockScreen');
+            renderAll();
+            showToast('Yerel kasa tamamen sıfırlandı.', 'info');
+          }
+        );
+      });
+      document.getElementById('lockForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pwd = document.getElementById('lockPassInput').value;
+        const confirmPwd = document.getElementById('lockPassConfirmInput').value;
+        const errEl = document.getElementById('lockError');
+        const btn = document.getElementById('lockSubmitBtn');
+        errEl.classList.add('hidden');
+
+        if (!state.lockedCipherPayload) {
+          // Setting master password & locking persistently
+          if (pwd.length < 4) {
+            errEl.textContent = 'En az 4 karakter girin.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (pwd !== confirmPwd) {
+            errEl.textContent = 'Girilen şifreler eşleşmiyor.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = 'Şifreleniyor...';
+          try {
+            const encrypted = await encryptPayload({ groups: state.groups, items: state.items }, pwd);
+            localStorage.setItem(ENCRYPTED_STORAGE_KEY, JSON.stringify(encrypted));
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+            state.lockedCipherPayload = encrypted;
+            state.sessionMasterPassword = null;
+            state.groups = [];
+            state.items = [];
+            state.revealedIds.clear();
+            showUnlockScreen(false);
+          } catch (err) {
+            errEl.textContent = 'Şifreleme sırasında hata oluştu.';
+            errEl.classList.remove('hidden');
+          } finally {
+            btn.disabled = false;
+          }
+        } else {
+          // Unlocking
+          btn.disabled = true;
+          btn.textContent = 'Çözülüyor...';
+          try {
+            const unlocked = await decryptPayload(state.lockedCipherPayload, pwd);
+            state.groups = Array.isArray(unlocked.groups) && unlocked.groups.length ? unlocked.groups : structuredClone(DEFAULT_GROUPS);
+            state.items = Array.isArray(unlocked.items) ? unlocked.items : [];
+            state.sessionMasterPassword = pwd;
+            state.lockedCipherPayload = null;
+            document.getElementById('appShell').classList.remove('hidden');
+            closeModal('lockScreen');
+            renderAll();
+            showToast('BLOpass kilidi açıldı.', 'success');
+          } catch (err) {
+            errEl.textContent = 'Ana şifre hatalı!';
+            errEl.classList.remove('hidden');
+            btn.textContent = 'Kilidi Aç';
+          } finally {
+            btn.disabled = false;
+          }
+        }
+      });
+
+      // Expose lock state for Electron/native shells so they can show a native close dialog
+      window.blopassIsLocked = () => !!state.lockedCipherPayload;
+      window.blopassTriggerLock = () => {
+        const lockBtn = document.getElementById('openLockBtn');
+        if (lockBtn) lockBtn.click();
+      };
+
+      // Warn user if closing/reloading in normal web browser while unlocked
+      // (Electron/desktop apps use their own native dialog in main.js so closing is never stuck)
+      const isElectronShell = /Electron/i.test(navigator.userAgent) || window.BLOpassNative === true;
+      if (!isElectronShell) {
+        window.addEventListener('beforeunload', (e) => {
+          if (!state.lockedCipherPayload) {
+            e.preventDefault();
+            e.returnValue = 'BLOpass henüz kilitlenmedi. Programı kilitleyin!';
+            return e.returnValue;
+          }
+        });
+      }
+
+      // ESC to close modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.lockedCipherPayload) return;
+          ['itemModal', 'groupModal', 'generatorModal', 'backupModal', 'confirmModal', 'lockScreen'].forEach(closeModal);
+        }
+      });
+    }
+
+    // Boot
+    loadState();
+    bindEvents();
+    if (!state.lockedCipherPayload) {
+      renderAll();
+    } else {
+      refreshIcons();
+    }
+  </script>
+</body>
+</html>
