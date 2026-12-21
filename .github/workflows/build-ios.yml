@@ -1,0 +1,52 @@
+name: Build iOS (Unsigned IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Copy www into mobile
+        run: |
+          rm -rf mobile/www
+          cp -r www mobile/www
+
+      - name: Install Capacitor dependencies
+        working-directory: mobile
+        run: npm install
+
+      - name: Add iOS platform & sync
+        working-directory: mobile
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned Xcode Archive
+        working-directory: mobile/ios/App
+        run: |
+          if [ -d "App.xcworkspace" ]; then TARGET_ARG="-workspace App.xcworkspace"; else TARGET_ARG="-project App.xcodeproj"; fi
+          xcodebuild $TARGET_ARG             -scheme App             -configuration Release             -sdk iphoneos             -destination 'generic/platform=iOS'             -archivePath build/BLOpass.xcarchive             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             archive
+
+      - name: Package unsigned IPA
+        working-directory: mobile/ios/App
+        run: |
+          mkdir -p Payload
+          cp -r build/BLOpass.xcarchive/Products/Applications/App.app Payload/
+          zip -r BLOpass-unsigned.ipa Payload
+
+      - name: Upload iOS unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOpass-iOS-Unsigned-IPA
+          path: mobile/ios/App/BLOpass-unsigned.ipa
