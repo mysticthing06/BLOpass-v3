@@ -1,1 +1,10 @@
+node_modules/
+desktop/dist/
+desktop/www/
+mobile/www/
+mobile/android/
+mobile/ios/
+.DS_Store
+Thumbs.db
+*.log
 
